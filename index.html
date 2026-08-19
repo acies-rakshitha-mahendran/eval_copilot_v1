@@ -67,6 +67,45 @@ html[data-mode="environment"]{
   --gm-alpha-hover:rgba(85,136,59,.15); --gm-alpha-outline-hover:rgba(135,187,124,.05);
   --gm-alpha-selected-row:rgba(85,136,59,.12);
 }
+/* light "enterprise" mode — straight from the design system's token block:
+   white canvas, dark ink text, and a solid #55883B header band (the logo
+   inverts to sit on it — see .brand-logo swap in JS). */
+html[data-mode="enterprise"]{
+  --gm-canvas:#FFFFFF; --gm-surface:#F7F8F5; --gm-surface-raised:#F1F2EE; --gm-surface-hover:#E7E9E3;
+  --gm-brand-band:#428A44;
+  --gm-border:#E2E4DE; --gm-border-strong:#C9CCC3;
+  --gm-text:#0F0F0F; --gm-text-secondary:#3A3F3B; --gm-text-muted:#545B50; --gm-text-disabled:#9AA096;
+  --gm-accent:var(--gm-green-ink);
+  --gm-accent-solid:var(--gm-green-9); --gm-accent-solid-hover:var(--gm-green-8); --gm-accent-solid-active:var(--gm-green-ink);
+  --gm-accent-on-solid:#FFFFFF;
+  --gm-focus:var(--gm-green-ink); --gm-focus-alpha:rgba(62,103,33,.25);
+  --gm-success-text:#2E6B31; --gm-warning-text:#8A5F0A; --gm-danger-text:#B02525; --gm-info-text:#1F5F99;
+  --gm-elev-2:0 4px 12px rgba(15,15,15,.10); --gm-elev-3:0 12px 32px rgba(15,15,15,.14);
+  --gm-input-bg:#FFFFFF; --gm-appbar:#428A44;
+  --gm-alpha-hover:rgba(85,136,59,.15); --gm-alpha-outline-hover:rgba(85,136,59,.07);
+  --gm-alpha-selected-row:rgba(85,136,59,.10);
+}
+/* Enterprise: header AND rail sit on one solid green band (the shipped
+   product's L-shaped chrome), so their content needs fixed light colours
+   rather than the (now-dark) global text tokens. */
+html[data-mode="enterprise"] .appbar{border-bottom-color:transparent}
+html[data-mode="enterprise"] .appbar-chip{color:rgba(255,255,255,.92)}
+html[data-mode="enterprise"] .appbar-chip svg,
+html[data-mode="enterprise"] .appbar-chip .cx{color:rgba(255,255,255,.8)}
+html[data-mode="enterprise"] #modeToggle{color:rgba(255,255,255,.88)}
+html[data-mode="enterprise"] #modeToggle:hover{background:rgba(255,255,255,.14);color:#fff}
+html[data-mode="enterprise"] .notif-bell{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.32);color:#fff}
+html[data-mode="enterprise"] .notif-bell:hover{color:#fff;border-color:rgba(255,255,255,.5)}
+html[data-mode="enterprise"] .persona-switch{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.32);color:#fff}
+html[data-mode="enterprise"] .persona-switch:hover{background:rgba(255,255,255,.24)}
+/* rail: same green band, seamless with the header, plain white icons —
+   no highlight pill on the active item, matching the shipped product. */
+html[data-mode="enterprise"] .rail{background:var(--gm-appbar);border-right:none}
+html[data-mode="enterprise"] .rail button{color:rgba(255,255,255,.82)}
+html[data-mode="enterprise"] .rail button:hover{background:rgba(255,255,255,.14);color:#fff}
+html[data-mode="enterprise"] .rail button.on{background:transparent;color:#fff}
+html[data-mode="enterprise"] .rail button.on::before{display:none}
+
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -85,10 +124,9 @@ body{
   height:64px;flex:none;background:var(--gm-appbar);border-bottom:1px solid var(--gm-brand-band);
   display:flex;align-items:center;justify-content:space-between;padding:0 var(--gm-space-6);z-index:40;
 }
-.brand{display:flex;align-items:center;gap:10px;font-family:var(--gm-font-display);font-size:24px;letter-spacing:.2px}
-.brand .mark{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;
-  background:var(--gm-green-8);color:#fff;font-family:var(--gm-font-display);font-size:16px;font-weight:400}
-.brand .green{color:#fff}.brand .math{color:var(--gm-green-5)}
+.brand{display:flex;align-items:center}
+.brand-logo{height:26px;width:auto;display:block}
+
 .appbar-right{display:flex;align-items:center;gap:var(--gm-space-5)}
 .appbar-chip{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:var(--gm-text-secondary);cursor:pointer}
 .appbar-chip svg{width:18px;height:18px;color:var(--gm-text-muted)}
@@ -268,6 +306,9 @@ table.dt tbody tr:hover{background:var(--gm-surface-hover)}
   background:var(--gm-surface)}
 .cp-head-l{display:flex;align-items:center;gap:12px}
 .cp-head-l b{font-size:15px;display:block}.cp-head-l span{font-size:12px;color:var(--gm-text-muted)}
+.cp-head-r{display:flex;align-items:center;gap:4px}
+.cp-pipe{color:var(--cp-4)}
+.cp-pipe:hover{color:var(--cp-3);background:var(--cp-alpha-soft)}
 .cp-body{flex:1;overflow-y:auto;padding:18px}
 .cp-inputbar{display:flex;gap:8px;padding:14px 16px;border-top:1px solid var(--gm-border);align-items:center;background:var(--gm-surface)}
 .cp-input{border-radius:var(--gm-radius-full);background:var(--gm-surface-raised)}
@@ -408,10 +449,14 @@ tr.fresh{animation:freshFlash 1.6s var(--gm-ease)}
   background:radial-gradient(ellipse 90% 70% at 28% 0%, var(--ai-surface-2) 0%, var(--ai-canvas) 58%);
   clip-path:circle(0 at var(--ox,92%) var(--oy,92%));opacity:.35;
   transition:clip-path var(--gm-dur-slow) var(--gm-ease-emph),opacity var(--gm-dur-base);
-  /* remap surface tokens to the dark AI palette inside the screen */
+  /* the full-screen Copilot is a deliberately fixed dark "intelligence
+     layer" — it doesn't follow Environment/Enterprise mode, so every token
+     it uses (surfaces AND text) needs a fixed override here. */
   --gm-surface:var(--ai-surface); --gm-surface-raised:var(--ai-surface-2); --gm-surface-hover:#2F2038;
   --gm-canvas:var(--ai-canvas); --gm-border:var(--ai-border-soft); --gm-border-strong:var(--ai-border);
-  --gm-input-bg:var(--ai-surface-2); color:var(--gm-text)}
+  --gm-input-bg:var(--ai-surface-2);
+  --gm-text:#FFFFFF; --gm-text-secondary:#C9C9C9; --gm-text-muted:#9F9F9F; --gm-text-disabled:#7A7A7A;
+  color:var(--gm-text)}
 .cp-screen.in{clip-path:circle(150% at var(--ox,92%) var(--oy,92%));opacity:1}
 
 .cps-bar{height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;

@@ -12,6 +12,7 @@ const I = {
   proj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="16" rx="1.5"/><rect x="14" y="4" width="7" height="9" rx="1.5"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4.6 15H4.5a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H11a1.6 1.6 0 0 0 1-1.5V4a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V11a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4z"/></svg>',
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5 4 4M20 20l-1-1M19 5l1-1M4 20l1-1"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>',
   building:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V7l7-4 7 4v14"/><path d="M9 21v-4h6v4"/></svg>',
   user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   chevd:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
@@ -82,8 +83,20 @@ const PERSONAS = {
   solutions:  { name:'Admin · Solutions',  short:'Solutions' },
 };
 /* which persona each approval gate is routed to */
-const GATE_PERSONA = { kpis:'products', vads:'products', website:'solutions' };
-const TEAM_LABEL = { kpis:'Product', vads:'Product', website:'Solutions' };
+const GATE_PERSONA = { kpis:'products', vads:'products', template:'solutions', website:'solutions' };
+const TEAM_LABEL = { kpis:'Product', vads:'Product', template:'Solutions', website:'Solutions' };
+
+/* which library pages a persona can open Studio Copilot on. Product owns
+   VADs and data points; Solutions owns templates (picking which VADs go
+   into a template for a client/project) and build-screen edits. Sales
+   never gets Studio — see the Sales-always-fullscreen rule below. Anyone
+   outside their own scope falls back to the read-only full-screen pipeline
+   instead of a creation flow they don't own. */
+const STUDIO_ACCESS = {
+  products:  ['vad','data'],
+  solutions: ['tmpl','builder'],
+  sales:     [],
+};
 
 /* ------------------------------------------------------------------ process pipeline
    Reimagined as a clean series of stages (Zapier-style), NOT team language.
@@ -93,7 +106,7 @@ const STAGES = [
   {key:'intent',   label:'Intent',            micro:'Understanding the request',           yields:null,   approve:false},
   {key:'kpis',     label:'KPIs',              micro:'Discovering relevant KPIs',           yields:null,   approve:'kpis'},
   {key:'value',    label:'Value Modelling',   micro:'Modelling Value Accrual Drivers',     yields:'vad',  approve:'vads'},
-  {key:'template', label:'Template',          micro:'Assembling the template',             yields:'tmpl', approve:false},
+  {key:'template', label:'Template',          micro:'Selecting which VADs go into the template', yields:'tmpl', approve:'template'},
   {key:'builder',  label:'Experience Builder',micro:'Building the end-use app',            yields:'proj', approve:'website'},
   {key:'app',      label:'End-Use App',       micro:'Delivered',                           yields:null,   approve:false},
 ];
@@ -111,6 +124,12 @@ const APPROVALS = {
     line:'View the VADs modelled from the approved KPIs and approve to continue.',
     items:['Reduced Fuel Spend from Route Optimisation','Avoided Carbon Tax / Credit Revenue','Lower Idle-Time Cost'],
     kind:'VAD', cta:'Approve VADs'
+  },
+  template:{
+    title:'Template Builder — select VADs',
+    line:'Choose which VADs from the library go into this client\u2019s template, then approve to send it to Experience Builder.',
+    items:['Reduced Fuel Spend from Route Optimisation','Avoided Carbon Tax / Credit Revenue','Lower Idle-Time Cost'],
+    kind:'VAD', cta:'Approve Template'
   },
   website:{
     title:'End-use app ready for review',
@@ -142,15 +161,15 @@ const CP_SCRIPT = {
     ],
     done:'Here is the drafted data point. Approve to save it.',
     summary:['Name — HVAC Runtime Hours','Type — Numeric Constant','Variable — hvac_runtime_hours','Source — Manual entry'], cta:'Save Data Point' },
-  tmpl:{ title:'Create a Template',
-    intro:"A template groups approved VADs for a repeatable use case.",
+  tmpl:{ title:'Template Builder',
+    intro:"Template Builder — pick which approved VADs go into this client's template. This becomes the input for Experience Builder.",
     steps:[
-      {q:'What environment is this template for?', chips:['Data Centre','Clean Room','Auditorium','Office Space']},
+      {q:'Which client or project is this template for?', chips:['Acies Telecom','Maersk','New client…']},
       {q:'Which tags describe it?', chips:['Commercial','HVAC','AHC','Datacentre']},
-      {q:'Which VADs should it include?', chips:['Reduced Electricity Consumption','Increased Factory Uptime','Embodied Carbon Reduction','+ Browse library']},
+      {q:'Which VADs should it include?', chips:['Reduced Electricity Consumption','Increased Factory Uptime','Embodied Carbon Reduction','+ Browse VAD library']},
     ],
-    done:'Here is the template draft. Approve to publish it to the Template Library.',
-    summary:['Name — HVAC for Server Rooms','Tags — Datacentre, Commercial, HVAC','VADs — 3 selected','Use case — High-density cooling'], cta:'Create Template' },
+    done:'Here is the template draft. Approve to send it to Experience Builder and publish it to the Template Library.',
+    summary:['Client — Acies Telecom','Tags — Datacentre, Commercial, HVAC','VADs selected — 3','Next — Experience Builder'], cta:'Create Template' },
   proj:{ title:'Create a Project',
     intro:"A project pairs a template with a customer use case to produce a value story.",
     steps:[
@@ -170,13 +189,11 @@ const CP_SCRIPT = {
     summary:['Screen — Results','Change — Brand colours','Applies platform brand tokens from the customer profile'], cta:'Apply change' },
 };
 
-/* which library pages get a Studio Copilot button. Projects come from the
-   Deal Copilot pipeline, not standalone creation, so it's excluded here. */
-const STUDIO_SCOPES = ['vad','data','tmpl','builder'];
 
 /* ------------------------------------------------------------------ state */
 const state = {
   page:'home',
+  mode:'environment',      // 'environment' (dark) | 'enterprise' (light, green header band)
   persona:'sales',         // demo-only: which persona is "signed in" right now
   cpScreen:false,          // is the full-screen Copilot open
   cpPanelOpen:false,       // is the docked Copilot panel open
@@ -233,13 +250,17 @@ const COUNT_KEY = {vad:'vads',data:'datapoints',tmpl:'templates',proj:'projects'
    SHELL — top bar (with persona switcher), rail, main, docked Co-Pilot
    ========================================================================== */
 function renderShell(){
+  document.documentElement.setAttribute('data-mode', state.mode);
   const app = $('#app');
   const per = PERSONAS[state.persona];
+  const logoSrc = state.mode==='enterprise' ? 'logo-enterprise.png' : 'logo-environment.png';
+  const modeIcon = state.mode==='enterprise' ? I.moon : I.sun;
+  const modeTip = state.mode==='enterprise' ? 'Switch to Environment mode' : 'Switch to Enterprise mode';
   app.innerHTML = `
     <div class="appbar">
-      <div class="brand"><span class="mark">gm</span><span class="green">green</span><span class="math">math</span></div>
+      <div class="brand"><img id="brandLogo" class="brand-logo" src="${logoSrc}" alt="greenmath"></div>
       <div class="appbar-right">
-        <button class="iconbtn">${I.sun}</button>
+        <button class="iconbtn" id="modeToggle" title="${modeTip}">${modeIcon}</button>
         <div class="appbar-chip">${I.building}<span>Acies Telecom</span>${I.chevd}</div>
         <button class="notif-bell" id="notifBell" title="Notifications">${I.bell}<span class="notif-dot" id="notifDot"></span></button>
         <div class="persona-switch" id="personaSwitch" title="Switch persona (demo)">
@@ -263,6 +284,8 @@ function renderShell(){
   rail.appendChild(el('<div class="sp"></div>'));
   rail.appendChild(el(`<button title="Settings">${I.settings}</button>`));
 
+  // dual-mode toggle — swaps the whole palette + the logo lockup to match
+  $('#modeToggle').onclick = toggleMode;
   // persona switcher (demo only)
   $('#personaSwitch').onclick = togglePersonaMenu;
   // notification bell — jumps straight into Copilot, landing on
@@ -274,6 +297,15 @@ function renderShell(){
 }
 
 function go(id){ state.page=id; renderShell(); }
+
+/* dual-mode: Environment (dark, product default) <-> Enterprise (light,
+   green header band) — palette comes straight from the design system's
+   html[data-mode] token blocks; the logo lockup swaps to match. */
+function toggleMode(){
+  state.mode = state.mode==='enterprise' ? 'environment' : 'enterprise';
+  renderShell();
+  if(state.cpScreen) drawScreen(false);
+}
 
 function paintRailCounts(){
   // nav rail no longer shows item-count badges (kept as a no-op so
@@ -309,12 +341,16 @@ function switchPersona(k){
 }
 
 /* ---- one Copilot button, everywhere. On the Project Library it opens the
-   full-screen pipeline (intent → build); on every other library page it
-   opens the docked side panel scoped to that page's artifact — EXCEPT when
-   Sales is signed in, since Sales only ever works the full deal pipeline,
-   never individual VAD/data/template creation. */
+   full-screen pipeline (intent → build). On other library pages it opens
+   the docked side panel — but ONLY for the persona that actually owns that
+   artifact (see STUDIO_ACCESS): Product owns VADs/data points, Solutions
+   owns templates and build-screen edits. Anyone else — including Sales,
+   who never creates individual artifacts — falls back to the full-screen
+   Copilot, which is always safe to open: it's read-only for whoever it
+   isn't currently waiting on. */
 function copilotButton(scope){
-  const wantsFull = scope==='proj' || state.persona==='sales';
+  const mayCreate = scope!=='proj' && (STUDIO_ACCESS[state.persona]||[]).includes(scope);
+  const wantsFull = !mayCreate;
   const b = el(`<button class="btn btn-cp"${wantsFull?' id="dealBtn"':''}><span style="width:18px;height:18px;display:inline-flex">${I.spark}</span> Copilot${wantsFull && hasPending()?'<span class="btn-dot"></span>':''}</button>`);
   b.onclick = wantsFull ? openDealCopilot : ()=>openStudioCopilot(scope);
   return b;
@@ -452,16 +488,19 @@ function pgProj(p){
 /* empty state */
 function emptyState(scope, icon){
   const label = {vad:'Value Accrual Drivers',data:'Data Points',tmpl:'Templates',proj:'Projects'}[scope];
-  const allowed = STUDIO_SCOPES.includes(scope);
+  const allowed = scope!=='proj' && (STUDIO_ACCESS[state.persona]||[]).includes(scope);
+  const notMineText = {
+    vad:'VADs come from Product — check back once a request reaches Value Modelling, or open Copilot to see where the pipeline is today.',
+    data:'Data points come from Product alongside VADs. Open Copilot to see where the pipeline is today.',
+    tmpl:'Templates come from Solutions\u2019 Template Builder — check back once a request reaches that stage, or open Copilot to see where the pipeline is today.',
+  }[scope] || 'Projects come together once a request moves through the pipeline — open Copilot to start or check one.';
   const wrap = el(`<div class="empty"><div class="ei">${icon}</div><h4>No ${label.toLowerCase()} yet</h4>
-    <p>${allowed?'Create your first '+label.replace(/s$/,'').toLowerCase()+' manually, or let Copilot generate it for you.':'Projects come together once a request moves through the pipeline — start one from Copilot.'}</p>
+    <p>${allowed?'Create your first '+label.replace(/s$/,'').toLowerCase()+' manually, or let Copilot generate it for you.':notMineText}</p>
     <div style="display:flex;gap:12px"></div>
     <div class="hint-cp" style="margin-top:18px">${I.spark} New records are tagged by how they were created</div></div>`);
-  if(allowed){
-    const cp = el(`<button class="btn btn-cp"><span style="width:18px;height:18px;display:inline-flex">${I.spark}</span> Create with Copilot</button>`);
-    cp.onclick = ()=>openStudioCopilot(scope);
-    wrap.querySelector('div[style*="gap:12px"]').appendChild(cp);
-  }
+  const cp = el(`<button class="btn btn-cp"><span style="width:18px;height:18px;display:inline-flex">${I.spark}</span> ${allowed?'Create with Copilot':'Open Copilot'}</button>`);
+  cp.onclick = allowed ? (()=>openStudioCopilot(scope)) : openDealCopilot;
+  wrap.querySelector('div[style*="gap:12px"]').appendChild(cp);
   return wrap;
 }
 
@@ -906,13 +945,17 @@ function drawStudioPanel(){
       <header class="cp-head">
         <div class="cp-head-l"><span class="cp-avatar">${I.spark}</span>
           <div><b>Copilot</b><span id="cpPanelSub">${s.title}</span></div></div>
-        <button class="iconbtn cp-x" id="cpPanelClose">${I.close}</button>
+        <div class="cp-head-r">
+          <button class="iconbtn cp-pipe" id="cpPanelPipe" title="View full screen">${I.flow}</button>
+          <button class="iconbtn cp-x" id="cpPanelClose">${I.close}</button>
+        </div>
       </header>
       <div class="cp-body" id="cpChat"></div>
       <div class="cp-inputbar"><input class="input cp-input" id="cpInput" placeholder="Message Copilot…"><button class="cp-send" id="cpSend">${I.send}</button></div>
     </aside>`);
     document.body.appendChild(panel);
     panel.querySelector('#cpPanelClose').onclick = closeStudioCopilot;
+    panel.querySelector('#cpPanelPipe').onclick = ()=>{ closeStudioCopilot(); openDealCopilot(); };
     requestAnimationFrame(()=>{ scrim.classList.add('in'); panel.classList.add('in'); });
   } else {
     $('#cpPanelSub').textContent = s.title;
@@ -989,7 +1032,7 @@ function drawBuilder(){
     </div>`);
     document.body.appendChild(ov);
     ov.querySelector('#bldClose').onclick = closeBuilder;
-    const studioBtn = ov.querySelector('#bldStudio'); if(studioBtn) studioBtn.onclick = ()=> state.persona==='sales' ? openDealCopilot() : openStudioCopilot('builder');
+    const studioBtn = ov.querySelector('#bldStudio'); if(studioBtn) studioBtn.onclick = ()=> (STUDIO_ACCESS[state.persona]||[]).includes('builder') ? openStudioCopilot('builder') : openDealCopilot();
     requestAnimationFrame(()=>ov.classList.add('in'));
   }
   const tabs = ov.querySelector('#bldTabs'); tabs.innerHTML='';
