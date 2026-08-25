@@ -282,6 +282,9 @@ function renderShell(){
     rail.appendChild(b);
   });
   rail.appendChild(el('<div class="sp"></div>'));
+  const railCp = el(`<button id="railCopilot" title="Copilot — full pipeline"><span class="rail-cp-dot" id="railCpDot"></span>${I.spark}</button>`);
+  railCp.onclick = openDealCopilot;
+  rail.appendChild(railCp);
   rail.appendChild(el(`<button title="Settings">${I.settings}</button>`));
 
   // dual-mode toggle — swaps the whole palette + the logo lockup to match
@@ -409,11 +412,12 @@ function pgHome(p){
 
 /* ---------- VAD ---------- */
 function pgVad(p){
+  const empty = !DATA.vads.length;
   const head = el(`<div class="page-head"><div><h1 class="page-title">Value Accrual Drivers Library</h1></div></div>`);
   head.appendChild(libraryHeaderActions('vad'));
   head.querySelector('.head-actions').appendChild(el(`<button class="btn btn-primary">${I.plus} Add Value Accrual Driver</button>`));
   p.appendChild(head);
-  if(!DATA.vads.length){ p.appendChild(emptyState('vad', I.vad)); return; }
+  if(empty){ p.appendChild(emptyState('vad', I.vad)); return; }
   p.appendChild(el(`<div class="toolbar"><div class="searchbar"><input class="input" placeholder="Search by Name …">${I.search}</div><button class="filterbtn">${I.filter}</button></div>`));
   const rows = DATA.vads.map(v=>`<tr class="${isFresh(v.name)?'fresh':''}">
       <td><span class="name-wrap">${originTag(v.origin)}<span class="nm">${v.name}</span></span></td>
@@ -425,11 +429,12 @@ function pgVad(p){
 
 /* ---------- DATA POINTS ---------- */
 function pgData(p){
+  const empty = !DATA.datapoints.length;
   const head = el(`<div class="page-head"><div><h1 class="page-title">Data Points</h1></div></div>`);
   head.appendChild(libraryHeaderActions('data'));
   head.querySelector('.head-actions').appendChild(el(`<button class="btn btn-primary">${I.plus} Add Data Point</button>`));
   p.appendChild(head);
-  if(!DATA.datapoints.length){ p.appendChild(emptyState('data', I.data)); return; }
+  if(empty){ p.appendChild(emptyState('data', I.data)); return; }
   p.appendChild(el(`<div class="toolbar"><div class="searchbar"><input class="input" placeholder="Search by name">${I.search}</div><button class="filterbtn">${I.filter}</button></div>`));
   const list = el('<div style="display:flex;flex-direction:column;gap:14px"></div>');
   DATA.datapoints.forEach(d=>list.appendChild(el(`
@@ -443,11 +448,12 @@ function pgData(p){
 
 /* ---------- TEMPLATES ---------- */
 function pgTmpl(p){
+  const empty = !DATA.templates.length;
   const head = el(`<div class="page-head"><div><h1 class="page-title">Template Library</h1></div></div>`);
   head.appendChild(libraryHeaderActions('tmpl'));
   head.querySelector('.head-actions').appendChild(el(`<button class="btn btn-primary">${I.plus} Add Template</button>`));
   p.appendChild(head);
-  if(!DATA.templates.length){ p.appendChild(emptyState('tmpl', I.tmpl)); return; }
+  if(empty){ p.appendChild(emptyState('tmpl', I.tmpl)); return; }
   p.appendChild(el(`<div class="toolbar"><div class="searchbar" style="max-width:520px"><input class="input" placeholder="Search by Template and Tags">${I.search}</div></div>`));
   const grid = el('<div class="grid3"></div>');
   DATA.templates.forEach(t=>{
@@ -462,16 +468,14 @@ function pgTmpl(p){
 
 /* ---------- PROJECTS ---------- */
 function pgProj(p){
+  const empty = !DATA.projects.length;
   const head = el(`<div class="page-head"><div><h1 class="page-title">Project Library</h1><p class="page-sub">Select a design to start creating a project</p></div></div>`);
   head.appendChild(libraryHeaderActions('proj'));
   head.querySelector('.head-actions').appendChild(el(`<div class="searchbar"><input class="input" placeholder="Search by Project Name …">${I.search}</div>`));
   p.appendChild(head);
   const newCard = el(`<div style="width:300px;height:210px;border:1.5px dashed var(--gm-border-strong);border-radius:var(--gm-radius-lg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;cursor:pointer;margin-bottom:32px;background:var(--gm-surface)"><span style="width:40px;height:40px;color:var(--gm-accent)">${I.plus}</span><b style="font-size:18px">New Project</b></div>`);
   p.appendChild(newCard);
-  if(!DATA.projects.length){
-    p.appendChild(el(`<div class="empty" style="padding:48px 24px"><div class="ei">${I.proj}</div><h4>No projects yet</h4><p>Start a project from the card above, or open Copilot to start a value case.</p><div class="hint-cp">${I.spark} Projects show whether they were created manually or by Copilot</div></div>`));
-    return;
-  }
+  if(empty){ p.appendChild(emptyState('proj', I.proj)); return; }
   const rows = DATA.projects.map(pr=>`<tr class="${isFresh(pr.name)?'fresh':''}">
       <td><span class="name-wrap">${originTag(pr.origin)}<span class="nm">${pr.name}</span></span></td>
       <td>${pr.desc}</td><td>${pr.created}</td>
@@ -489,16 +493,19 @@ function pgProj(p){
 function emptyState(scope, icon){
   const label = {vad:'Value Accrual Drivers',data:'Data Points',tmpl:'Templates',proj:'Projects'}[scope];
   const allowed = scope!=='proj' && (STUDIO_ACCESS[state.persona]||[]).includes(scope);
-  const notMineText = {
-    vad:'VADs come from Product — check back once a request reaches Value Modelling, or open Copilot to see where the pipeline is today.',
-    data:'Data points come from Product alongside VADs. Open Copilot to see where the pipeline is today.',
-    tmpl:'Templates come from Solutions\u2019 Template Builder — check back once a request reaches that stage, or open Copilot to see where the pipeline is today.',
-  }[scope] || 'Projects come together once a request moves through the pipeline — open Copilot to start or check one.';
+  // A plain definition of what this thing *is* — not who owns it or where it
+  // comes from. Useful to everyone regardless of whether they can create one,
+  // so unlike the button copy below, this doesn't branch on persona.
+  const definition = {
+    vad:'Defines how a specific effort creates measurable value.',
+    data:'A single input value or table used in VAD calculations.',
+    tmpl:'Bundles the VADs relevant to a specific use case or industry.',
+    proj:'A client-specific value case built from a template.',
+  }[scope];
   const wrap = el(`<div class="empty"><div class="ei">${icon}</div><h4>No ${label.toLowerCase()} yet</h4>
-    <p>${allowed?'Create your first '+label.replace(/s$/,'').toLowerCase()+' manually, or let Copilot generate it for you.':notMineText}</p>
-    <div style="display:flex;gap:12px"></div>
-    <div class="hint-cp" style="margin-top:18px">${I.spark} New records are tagged by how they were created</div></div>`);
-  const cp = el(`<button class="btn btn-cp"><span style="width:18px;height:18px;display:inline-flex">${I.spark}</span> ${allowed?'Create with Copilot':'Open Copilot'}</button>`);
+    <p>${definition}</p>
+    <div style="display:flex;gap:12px"></div></div>`);
+  const cp = el(`<button class="btn btn-cp"><span style="width:18px;height:18px;display:inline-flex">${I.spark}</span> ${allowed?'Open Copilot':'Open Copilot'}</button>`);
   cp.onclick = allowed ? (()=>openStudioCopilot(scope)) : openDealCopilot;
   wrap.querySelector('div[style*="gap:12px"]').appendChild(cp);
   return wrap;
@@ -530,6 +537,8 @@ function refreshNotifBadge(){
   const dot = $('#notifDot'); if(dot) dot.style.display = on ? 'block' : 'none';
   const dealDot = $('#dealBtn .btn-dot');
   if(dealDot) dealDot.style.display = on ? 'inline-block' : 'none';
+  const railDot = $('#railCpDot');
+  if(railDot) railDot.style.display = on ? 'block' : 'none';
 }
 /* is there something routed to the CURRENT persona right now? */
 function hasPending(){

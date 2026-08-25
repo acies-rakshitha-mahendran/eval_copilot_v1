@@ -153,6 +153,16 @@ body{
   background:var(--gm-surface-raised);color:var(--gm-text-secondary);font-size:10px;font-weight:800;
   display:flex;align-items:center;justify-content:center;border:1px solid var(--gm-border)}
 
+/* rail Copilot icon — same brand color everywhere else Copilot appears,
+   so it reads as "the same feature" even though this instance always opens
+   the full-screen pipeline rather than a scoped side panel. */
+#railCopilot{color:var(--cp-4)}
+#railCopilot:hover{background:var(--cp-alpha-soft)}
+#railCopilot svg{width:22px;height:22px}
+.rail-cp-dot{position:absolute;top:6px;right:8px;width:8px;height:8px;border-radius:50%;
+  background:var(--ai-500);border:2px solid var(--gm-canvas);display:none}
+html[data-mode="enterprise"] .rail-cp-dot{border-color:var(--gm-appbar)}
+
 .main{flex:1;min-width:0;overflow-y:auto;position:relative}
 .page{padding:var(--gm-space-8) var(--gm-space-10);max-width:1400px;margin:0 auto;min-height:100%}
 
@@ -393,7 +403,7 @@ table.dt tbody tr:hover{background:var(--gm-surface-hover)}
   background:var(--gm-surface-raised);margin-bottom:18px;color:var(--gm-text-muted)}
 .empty .ei svg{width:28px;height:28px}
 .empty h4{font-family:var(--gm-font-display);font-size:22px;color:var(--gm-text-secondary);margin:0 0 8px}
-.empty p{font-size:14px;max-width:42ch;margin:0 0 22px;line-height:22px}
+.empty p{font-size:14px;max-width:640px;white-space:nowrap;margin:0 0 22px;line-height:22px}
 .empty .hint-cp{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--cp-4)}
 .empty .hint-cp svg{width:16px;height:16px}
 
